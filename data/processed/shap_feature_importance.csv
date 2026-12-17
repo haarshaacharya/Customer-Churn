@@ -1,0 +1,46 @@
+feature,mean_absolute_shap
+categorical__Contract_Month-to-month,0.7965626
+numeric__tenure,0.53469384
+numeric__MonthlyCharges,0.24939069
+categorical__OnlineSecurity_No,0.23502223
+categorical__Contract_Two year,0.21604733
+categorical__InternetService_Fiber optic,0.19181581
+categorical__TechSupport_No,0.17196424
+categorical__PaymentMethod_Electronic check,0.16955967
+numeric__TotalCharges,0.13344847
+categorical__MultipleLines_No,0.12247294
+categorical__Contract_One year,0.11440221
+categorical__PaperlessBilling_No,0.087959364
+categorical__OnlineBackup_No,0.07116271
+categorical__StreamingMovies_Yes,0.05256024
+numeric__SeniorCitizen,0.049974013
+categorical__Dependents_No,0.04605574
+categorical__StreamingTV_Yes,0.03950259
+categorical__InternetService_DSL,0.035432912
+categorical__gender_Female,0.033548556
+categorical__StreamingTV_No,0.01794171
+categorical__PhoneService_No,0.016959196
+categorical__Partner_No,0.015430806
+categorical__PaymentMethod_Credit card (automatic),0.01476685
+categorical__PaymentMethod_Bank transfer (automatic),0.012486334
+categorical__PaymentMethod_Mailed check,0.012016939
+categorical__StreamingMovies_No,0.010225984
+categorical__OnlineBackup_Yes,0.008336298
+categorical__MultipleLines_Yes,0.008312647
+categorical__DeviceProtection_No,0.00792036
+categorical__DeviceProtection_Yes,0.0054661874
+categorical__TechSupport_Yes,0.00085437053
+categorical__OnlineSecurity_Yes,0.00081528875
+categorical__Partner_Yes,0.0
+categorical__PhoneService_Yes,0.0
+categorical__Dependents_Yes,0.0
+categorical__gender_Male,0.0
+categorical__MultipleLines_No phone service,0.0
+categorical__TechSupport_No internet service,0.0
+categorical__DeviceProtection_No internet service,0.0
+categorical__OnlineBackup_No internet service,0.0
+categorical__OnlineSecurity_No internet service,0.0
+categorical__InternetService_No,0.0
+categorical__StreamingTV_No internet service,0.0
+categorical__StreamingMovies_No internet service,0.0
+categorical__PaperlessBilling_Yes,0.0

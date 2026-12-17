@@ -1,14 +1,30 @@
-import pandas as pd
-import numpy as np
-import sklearn
-import xgboost
-import shap
-import sqlalchemy
 
-print("Environment Setup Successful!")
-print("Pandas:", pd.__version__)
-print("NumPy:", np.__version__)
-print("Scikit-learn:", sklearn.__version__)
-print("XGBoost:", xgboost.__version__)
-print("SHAP:", shap.__version__)
-print("SQLAlchemy:", sqlalchemy.__version__)
+import os
+from dotenv import load_dotenv
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import URL
+
+load_dotenv()
+
+DATABASE_URL = URL.create(
+    drivername="postgresql+psycopg2",
+    username=os.getenv("DB_USER"),
+    password=os.getenv("DB_PASSWORD"),
+    host=os.getenv("DB_HOST"),
+    port=int(os.getenv("DB_PORT")),
+    database=os.getenv("DB_NAME")
+)
+
+engine = create_engine(DATABASE_URL)
+
+try:
+    with engine.connect() as connection:
+        result = connection.execute(text("SELECT version();"))
+        print("PostgreSQL Connection Successful!")
+        print(result.fetchone()[0])
+
+except Exception as error:
+    print("Connection Failed:", error)
+
+finally:
+    engine.dispose()
