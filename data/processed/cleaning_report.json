@@ -1,0 +1,11 @@
+{
+    "input_file": "data\\uploads\\Telco-Customer-Churn.csv",
+    "output_file": "data\\processed\\cleaned_data.csv",
+    "original_rows": 7043,
+    "final_rows": 7043,
+    "duplicates_removed": 0,
+    "missing_values_before": 11,
+    "missing_values_after": 0,
+    "total_columns": 21,
+    "cleaning_status": "passed"
+}
