@@ -1,0 +1,11 @@
+customer_id,churn_probability,risk_level,predicted_churn,explanation
+4376-KFVRS,0.10623739568368229,low,False,The strongest factors increasing this customer's churn risk include: numeric__TotalCharges.
+2754-SDJRD,0.8649141114140194,high,True,"The strongest factors increasing this customer's churn risk include: numeric__tenure, categorical__Contract_Month-to-month, categorical__InternetService_Fiber optic."
+9917-KWRBE,0.15193897724364336,low,False,The strongest factors increasing this customer's churn risk include: numeric__TotalCharges.
+0365-GXEZS,0.6401322826686957,medium,True,"The strongest factors increasing this customer's churn risk include: numeric__tenure, categorical__Contract_Month-to-month, categorical__InternetService_Fiber optic."
+9385-NXKDA,0.05190129237836537,low,False,The strongest factors increasing this customer's churn risk include: numeric__TotalCharges.
+4686-UXDML,0.8194021602496471,high,True,"The strongest factors increasing this customer's churn risk include: numeric__tenure, categorical__Contract_Month-to-month, categorical__InternetService_Fiber optic."
+2227-JRSJX,0.7037591641854795,high,True,"The strongest factors increasing this customer's churn risk include: numeric__tenure, categorical__Contract_Month-to-month, categorical__InternetService_Fiber optic."
+4830-FAXFM,0.2791989378832518,low,False,"The strongest factors increasing this customer's churn risk include: numeric__tenure, numeric__MonthlyCharges, categorical__Contract_Month-to-month."
+1830-IPXVJ,0.007045544717589252,low,False,The strongest factors increasing this customer's churn risk include: numeric__MonthlyCharges.
+4690-LLKUA,0.6247323062266215,medium,True,"The strongest factors increasing this customer's churn risk include: numeric__tenure, categorical__Contract_Month-to-month."

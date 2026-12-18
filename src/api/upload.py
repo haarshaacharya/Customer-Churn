@@ -41,6 +41,7 @@ def get_preloaded_datasets():
 
 @router.post("/preloaded/{dataset_name}")
 def select_preloaded_dataset(dataset_name: str):
+
     if dataset_name not in PRELOADED_DATASETS:
         raise HTTPException(404, "Dataset not found")
 
@@ -49,6 +50,7 @@ def select_preloaded_dataset(dataset_name: str):
     if not path.exists():
         raise HTTPException(404, "Dataset file is not available")
 
+    # Validate dataset
     validation_report, _ = validate_csv(str(path))
 
     if validation_report["validation_status"] != "passed":
@@ -60,14 +62,132 @@ def select_preloaded_dataset(dataset_name: str):
             }
         )
 
+    # Clean dataset
     cleaning_output = REPORT_DIR / f"{dataset_name}_cleaned.csv"
+
     cleaning_report = clean_dataset(
         str(path),
         output_path=cleaning_output
     )
 
+    cleaned_relative_path = cleaning_output.relative_to(
+        BASE_DIR
+    ).as_posix()
+
+    report_path = Path(cleaning_report["report_file"])
+
+    report_relative_path = report_path.relative_to(
+        BASE_DIR
+    ).as_posix()
+
+    dataset_type = (
+        "telco_churn" if dataset_name == "telco"
+        else "bank_churn"
+    )
+
+    # Register dataset and validation report in PostgreSQL
+    with engine.begin() as connection:
+
+        dataset_result = connection.execute(
+            text("""
+                INSERT INTO datasets (
+                    name,
+                    dataset_type,
+                    source_type,
+                    original_filename,
+                    storage_path,
+                    row_count,
+                    column_count,
+                    file_size_bytes,
+                    status,
+                    cleaned_storage_path,
+                    cleaning_report_path
+                )
+                VALUES (
+                    :name,
+                    :dataset_type,
+                    'preloaded',
+                    :filename,
+                    :storage_path,
+                    :rows,
+                    :columns,
+                    :file_size,
+                    'ready',
+                    :cleaned_path,
+                    :report_path
+                )
+                RETURNING id
+            """),
+            {
+                "name": path.name,
+                "dataset_type": dataset_type,
+                "filename": path.name,
+                "storage_path": path.relative_to(BASE_DIR).as_posix(),
+                "rows": validation_report.get("total_rows", 0),
+                "columns": validation_report.get("total_columns", 0),
+                "file_size": path.stat().st_size,
+                "cleaned_path": cleaned_relative_path,
+                "report_path": report_relative_path
+            }
+        )
+
+        dataset_id = dataset_result.scalar_one()
+
+        connection.execute(
+            text("""
+                INSERT INTO dataset_validation_reports (
+                    dataset_id,
+                    validation_status,
+                    total_rows,
+                    total_columns,
+                    missing_values_count,
+                    duplicate_rows_count,
+                    invalid_values_count,
+                    invalid_data_types_count,
+                    missing_columns_count,
+                    validation_errors,
+                    validation_warnings,
+                    validated_at
+                )
+                VALUES (
+                    :dataset_id,
+                    :validation_status,
+                    :rows,
+                    :columns,
+                    :missing,
+                    :duplicates,
+                    :invalid,
+                    :invalid_types,
+                    :missing_columns,
+                    :errors,
+                    :warnings,
+                    CURRENT_TIMESTAMP
+                )
+            """),
+            {
+                "dataset_id": dataset_id,
+                "validation_status": validation_report["validation_status"],
+                "rows": validation_report.get("total_rows", 0),
+                "columns": validation_report.get("total_columns", 0),
+                "missing": validation_report.get("missing_values", 0),
+                "duplicates": validation_report.get("duplicate_rows", 0),
+                "invalid": validation_report.get("invalid_values", 0),
+                "invalid_types": validation_report.get("invalid_data_types", 0),
+                "missing_columns": len(
+                    validation_report.get("missing_required_columns", [])
+                ),
+                "errors": json.dumps(
+                    validation_report.get("validation_errors", [])
+                ),
+                "warnings": json.dumps(
+                    validation_report.get("validation_warnings", [])
+                )
+            }
+        )
+
     return {
-        "message": "Dataset selected, validated and cleaned successfully",
+        "message": "Preloaded dataset registered successfully",
+        "dataset_id": str(dataset_id),
         "dataset": dataset_name,
         "validation": validation_report,
         "cleaning": cleaning_report
@@ -217,7 +337,7 @@ async def upload_csv(file: UploadFile = File(...)):
                 }
             )
 
-        # Stop if validation fails, but retain original upload and report
+        # Stop if validation fails
         if validation_report["validation_status"] != "passed":
             raise HTTPException(
                 422,
@@ -228,7 +348,7 @@ async def upload_csv(file: UploadFile = File(...)):
                 }
             )
 
-        # Create a unique cleaned file for this dataset
+        # Clean dataset
         cleaned_path = REPORT_DIR / f"{destination.stem}_cleaned.csv"
 
         cleaning_report = clean_dataset(
@@ -248,7 +368,7 @@ async def upload_csv(file: UploadFile = File(...)):
             BASE_DIR
         ).as_posix()
 
-        # Save cleaned file paths and update dataset status
+        # Update dataset status
         with engine.begin() as connection:
             connection.execute(
                 text("""

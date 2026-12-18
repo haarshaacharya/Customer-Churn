@@ -1,6 +1,7 @@
 
 from fastapi import FastAPI
 from src.api.upload import router
+from src.api.retention import router as retention_router
 
 app = FastAPI(
     title="SmartChurn API",
@@ -9,6 +10,7 @@ app = FastAPI(
 )
 
 app.include_router(router)
+app.include_router(retention_router)
 
 
 @app.get("/")

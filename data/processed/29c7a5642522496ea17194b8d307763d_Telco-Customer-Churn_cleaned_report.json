@@ -1,0 +1,12 @@
+{
+    "input_file": "C:\\Users\\Harssh Acharya\\OneDrive\\Attachments\\Desktop\\Customer-Churn\\data\\uploads\\29c7a5642522496ea17194b8d307763d_Telco-Customer-Churn.csv",
+    "output_file": "C:\\Users\\Harssh Acharya\\OneDrive\\Attachments\\Desktop\\Customer-Churn\\data\\processed\\29c7a5642522496ea17194b8d307763d_Telco-Customer-Churn_cleaned.csv",
+    "report_file": "C:\\Users\\Harssh Acharya\\OneDrive\\Attachments\\Desktop\\Customer-Churn\\data\\processed\\29c7a5642522496ea17194b8d307763d_Telco-Customer-Churn_cleaned_report.json",
+    "original_rows": 7043,
+    "final_rows": 7043,
+    "duplicates_removed": 0,
+    "missing_values_before": 11,
+    "missing_values_after": 0,
+    "total_columns": 21,
+    "cleaning_status": "passed"
+}
