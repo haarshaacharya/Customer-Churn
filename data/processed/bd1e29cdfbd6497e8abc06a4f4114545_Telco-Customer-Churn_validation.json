@@ -1,0 +1,15 @@
+{
+    "filename": "bd1e29cdfbd6497e8abc06a4f4114545_Telco-Customer-Churn.csv",
+    "total_rows": 7043,
+    "total_columns": 21,
+    "missing_required_columns": [],
+    "missing_values": 11,
+    "duplicate_rows": 0,
+    "invalid_values": 0,
+    "invalid_data_types": 0,
+    "validation_errors": [],
+    "validation_warnings": [
+        "Missing values found."
+    ],
+    "validation_status": "passed"
+}

@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 
-def clean_dataset(input_path):
+def clean_dataset(input_path, output_path=None):
     input_path = Path(input_path)
 
     if not input_path.exists():
@@ -12,13 +12,12 @@ def clean_dataset(input_path):
 
     # Load dataset
     df = pd.read_csv(input_path)
-
     original_rows = len(df)
 
     # Normalize column names and text values
     df.columns = df.columns.str.strip()
 
-    for column in df.select_dtypes(include=["str"]).columns:
+    for column in df.select_dtypes(include=["object", "str"]).columns:
         df[column] = df[column].map(
             lambda value: value.strip() if isinstance(value, str) else value
         )
@@ -46,11 +45,12 @@ def clean_dataset(input_path):
     for column in numeric_columns:
         if column in df.columns:
             median_value = df[column].median()
+
             if pd.notna(median_value):
                 df[column] = df[column].fillna(median_value)
 
     categorical_columns = df.select_dtypes(
-        include=["str", "object", "category"]
+        include=["object", "str", "category"]
     ).columns
 
     for column in categorical_columns:
@@ -62,16 +62,26 @@ def clean_dataset(input_path):
 
     missing_after = int(df.isna().sum().sum())
 
-    # Save cleaned dataset
-    output_path = Path("data/processed/cleaned_data.csv")
+    # Decide output path
+    if output_path is None:
+        output_path = Path("data/processed/cleaned_data.csv")
+    else:
+        output_path = Path(output_path)
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
+    # Save cleaned dataset
     df.to_csv(output_path, index=False)
 
-    # Cleaning summary
+    # Unique cleaning report for each cleaned file
+    report_path = output_path.with_name(
+        f"{output_path.stem}_report.json"
+    )
+
     report = {
         "input_file": str(input_path),
         "output_file": str(output_path),
+        "report_file": str(report_path),
         "original_rows": original_rows,
         "final_rows": len(df),
         "duplicates_removed": duplicate_count,
@@ -83,9 +93,7 @@ def clean_dataset(input_path):
         )
     }
 
-    report_path = Path("data/processed/cleaning_report.json")
-
-    with open(report_path, "w", encoding="utf-8") as file:
+    with report_path.open("w", encoding="utf-8") as file:
         json.dump(report, file, indent=4)
 
     return report

@@ -1,21 +1,29 @@
 
 from fastapi import APIRouter, UploadFile, File, HTTPException
 from pathlib import Path
+from sqlalchemy import text
 import json
+import uuid
 
+from src.database import engine
 from src.preprocessing.validate import validate_csv
 from src.preprocessing.clean import clean_dataset
 
 router = APIRouter(prefix="/datasets", tags=["Dataset Upload"])
 
-UPLOAD_DIR = Path("data/uploads")
+BASE_DIR = Path(__file__).resolve().parents[2]
+
+UPLOAD_DIR = BASE_DIR / "data/uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+REPORT_DIR = BASE_DIR / "data/processed"
+REPORT_DIR.mkdir(parents=True, exist_ok=True)
 
 MAX_FILE_SIZE = 50 * 1024 * 1024
 
 PRELOADED_DATASETS = {
-    "telco": Path("data/raw/Telco-Customer-Churn.csv"),
-    "bank": Path("data/raw/Bank-Customer-Churn.csv")
+    "telco": BASE_DIR / "data/raw/Telco-Customer-Churn.csv",
+    "bank": BASE_DIR / "data/raw/Bank-Customer-Churn.csv"
 }
 
 
@@ -52,7 +60,11 @@ def select_preloaded_dataset(dataset_name: str):
             }
         )
 
-    cleaning_report = clean_dataset(str(path))
+    cleaning_output = REPORT_DIR / f"{dataset_name}_cleaned.csv"
+    cleaning_report = clean_dataset(
+        str(path),
+        output_path=cleaning_output
+    )
 
     return {
         "message": "Dataset selected, validated and cleaned successfully",
@@ -64,11 +76,13 @@ def select_preloaded_dataset(dataset_name: str):
 
 @router.post("/upload")
 async def upload_csv(file: UploadFile = File(...)):
+
     if not file.filename or Path(file.filename).suffix.lower() != ".csv":
         raise HTTPException(400, "Only CSV files are allowed")
 
     safe_name = Path(file.filename).name
-    destination = UPLOAD_DIR / safe_name
+    unique_name = f"{uuid.uuid4().hex}_{safe_name}"
+    destination = UPLOAD_DIR / unique_name
 
     size = 0
 
@@ -94,31 +108,181 @@ async def upload_csv(file: UploadFile = File(...)):
     finally:
         await file.close()
 
-    # Step 2: Validate uploaded CSV
-    validation_report, _ = validate_csv(str(destination))
+    relative_path = destination.relative_to(BASE_DIR).as_posix()
 
-    report_path = Path("data/processed/validation_report.json")
-    report_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        # Validate CSV
+        validation_report, _ = validate_csv(str(destination))
 
-    with report_path.open("w", encoding="utf-8") as output:
-        json.dump(validation_report, output, indent=4, default=str)
+        validation_path = REPORT_DIR / f"{destination.stem}_validation.json"
 
-    if validation_report["validation_status"] != "passed":
-        raise HTTPException(
-            422,
-            detail={
-                "message": "CSV validation failed. Cleaning was not started.",
-                "validation": validation_report
-            }
+        with validation_path.open("w", encoding="utf-8") as output:
+            json.dump(validation_report, output, indent=4, default=str)
+
+        # Register dataset and validation report
+        with engine.begin() as connection:
+
+            dataset_result = connection.execute(
+                text("""
+                    INSERT INTO datasets (
+                        name,
+                        dataset_type,
+                        source_type,
+                        original_filename,
+                        storage_path,
+                        row_count,
+                        column_count,
+                        file_size_bytes,
+                        status
+                    )
+                    VALUES (
+                        :name,
+                        :dataset_type,
+                        :source_type,
+                        :original_filename,
+                        :storage_path,
+                        :row_count,
+                        :column_count,
+                        :file_size_bytes,
+                        :status
+                    )
+                    RETURNING id
+                """),
+                {
+                    "name": safe_name,
+                    "dataset_type": "custom",
+                    "source_type": "uploaded",
+                    "original_filename": safe_name,
+                    "storage_path": relative_path,
+                    "row_count": validation_report.get("total_rows", 0),
+                    "column_count": validation_report.get("total_columns", 0),
+                    "file_size_bytes": size,
+                    "status": "uploaded"
+                }
+            )
+
+            dataset_id = dataset_result.scalar_one()
+
+            connection.execute(
+                text("""
+                    INSERT INTO dataset_validation_reports (
+                        dataset_id,
+                        validation_status,
+                        total_rows,
+                        total_columns,
+                        missing_values_count,
+                        duplicate_rows_count,
+                        invalid_values_count,
+                        invalid_data_types_count,
+                        missing_columns_count,
+                        validation_errors,
+                        validation_warnings,
+                        validated_at
+                    )
+                    VALUES (
+                        :dataset_id,
+                        :validation_status,
+                        :total_rows,
+                        :total_columns,
+                        :missing_values,
+                        :duplicates,
+                        :invalid_values,
+                        :invalid_types,
+                        :missing_columns,
+                        :validation_errors,
+                        :validation_warnings,
+                        CURRENT_TIMESTAMP
+                    )
+                """),
+                {
+                    "dataset_id": dataset_id,
+                    "validation_status": validation_report.get(
+                        "validation_status", "failed"
+                    ),
+                    "total_rows": validation_report.get("total_rows", 0),
+                    "total_columns": validation_report.get("total_columns", 0),
+                    "missing_values": validation_report.get("missing_values", 0),
+                    "duplicates": validation_report.get("duplicate_rows", 0),
+                    "invalid_values": validation_report.get("invalid_values", 0),
+                    "invalid_types": validation_report.get("invalid_data_types", 0),
+                    "missing_columns": len(
+                        validation_report.get("missing_required_columns", [])
+                    ),
+                    "validation_errors": json.dumps(
+                        validation_report.get("validation_errors", [])
+                    ),
+                    "validation_warnings": json.dumps(
+                        validation_report.get("validation_warnings", [])
+                    )
+                }
+            )
+
+        # Stop if validation fails, but retain original upload and report
+        if validation_report["validation_status"] != "passed":
+            raise HTTPException(
+                422,
+                detail={
+                    "message": "CSV validation failed. Original file and validation report were saved.",
+                    "dataset_id": str(dataset_id),
+                    "validation": validation_report
+                }
+            )
+
+        # Create a unique cleaned file for this dataset
+        cleaned_path = REPORT_DIR / f"{destination.stem}_cleaned.csv"
+
+        cleaning_report = clean_dataset(
+            str(destination),
+            output_path=cleaned_path
         )
 
-    # Step 3: Clean validated CSV
-    cleaning_report = clean_dataset(str(destination))
+        cleaned_relative_path = cleaned_path.relative_to(
+            BASE_DIR
+        ).as_posix()
 
-    return {
-        "message": "CSV uploaded, validated and cleaned successfully",
-        "filename": safe_name,
-        "file_size_bytes": size,
-        "validation": validation_report,
-        "cleaning": cleaning_report
-    }
+        cleaning_report_path = Path(
+            cleaning_report["report_file"]
+        )
+
+        cleaning_report_relative_path = cleaning_report_path.relative_to(
+            BASE_DIR
+        ).as_posix()
+
+        # Save cleaned file paths and update dataset status
+        with engine.begin() as connection:
+            connection.execute(
+                text("""
+                    UPDATE datasets
+                    SET cleaned_storage_path = :cleaned_path,
+                        cleaning_report_path = :report_path,
+                        status = 'ready',
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE id = :dataset_id
+                """),
+                {
+                    "cleaned_path": cleaned_relative_path,
+                    "report_path": cleaning_report_relative_path,
+                    "dataset_id": dataset_id
+                }
+            )
+
+        return {
+            "message": "CSV uploaded, validated, cleaned and registered successfully",
+            "dataset_id": str(dataset_id),
+            "filename": safe_name,
+            "file_size_bytes": size,
+            "original_file": relative_path,
+            "cleaned_file": cleaned_relative_path,
+            "cleaning_report_file": cleaning_report_relative_path,
+            "validation": validation_report,
+            "cleaning": cleaning_report
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        raise HTTPException(
+            500,
+            detail=f"Dataset processing failed: {str(error)}"
+        )

@@ -1,0 +1,18 @@
+{
+    "dataset_id": "69aa146a-1bc6-45fa-b2e6-3e7ab9aac10b",
+    "training_run_id": "b833538a-4561-4baf-a4c0-8a3075d00bcd",
+    "dataset_name": "Telco-Customer-Churn.csv",
+    "model_name": "Logistic Regression",
+    "selection_metric": "validation_f1_score",
+    "validation_metrics": {
+        "accuracy": 0.7480482611781405,
+        "precision": 0.5166374781085814,
+        "recall": 0.7887700534759359,
+        "f1_score": 0.6243386243386243
+    },
+    "training_rows": 4225,
+    "validation_rows": 1409,
+    "test_rows_reserved": 1409,
+    "random_state": 42,
+    "model_path": "C:\\Users\\Harssh Acharya\\OneDrive\\Attachments\\Desktop\\Customer-Churn\\models\\datasets\\69aa146a-1bc6-45fa-b2e6-3e7ab9aac10b\\best_churn_model.pkl"
+}

@@ -1,5 +1,5 @@
 {
-    "input_file": "data\\uploads\\Telco-Customer-Churn.csv",
+    "input_file": "C:\\Users\\Harssh Acharya\\OneDrive\\Attachments\\Desktop\\Customer-Churn\\data\\uploads\\bd1e29cdfbd6497e8abc06a4f4114545_Telco-Customer-Churn.csv",
     "output_file": "data\\processed\\cleaned_data.csv",
     "original_rows": 7043,
     "final_rows": 7043,

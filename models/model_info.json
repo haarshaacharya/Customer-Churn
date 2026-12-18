@@ -1,0 +1,14 @@
+{
+    "model_name": "Logistic Regression",
+    "selection_metric": "validation_f1_score",
+    "validation_metrics": {
+        "accuracy": 0.7480482611781405,
+        "precision": 0.5166374781085814,
+        "recall": 0.7887700534759359,
+        "f1_score": 0.6243386243386243
+    },
+    "training_rows": 4225,
+    "validation_rows": 1409,
+    "test_rows_reserved": 1409,
+    "random_state": 42
+}
