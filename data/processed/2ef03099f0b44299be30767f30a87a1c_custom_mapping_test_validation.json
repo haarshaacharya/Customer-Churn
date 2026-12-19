@@ -1,0 +1,39 @@
+{
+    "filename": "2ef03099f0b44299be30767f30a87a1c_custom_mapping_test.csv",
+    "total_rows": 7043,
+    "total_columns": 21,
+    "missing_required_columns": [
+        "customerID"
+    ],
+    "detected_columns": {
+        "gender": "gender",
+        "SeniorCitizen": "SeniorCitizen",
+        "Partner": "Partner",
+        "Dependents": "Dependents",
+        "tenure": "tenure",
+        "PhoneService": "PhoneService",
+        "MultipleLines": "MultipleLines",
+        "InternetService": "InternetService",
+        "OnlineSecurity": "OnlineSecurity",
+        "OnlineBackup": "OnlineBackup",
+        "DeviceProtection": "DeviceProtection",
+        "TechSupport": "TechSupport",
+        "StreamingTV": "StreamingTV",
+        "StreamingMovies": "StreamingMovies",
+        "Contract": "Contract",
+        "PaperlessBilling": "PaperlessBilling",
+        "PaymentMethod": "PaymentMethod",
+        "MonthlyCharges": "MonthlyCharges",
+        "TotalCharges": "TotalCharges",
+        "Churn": "Churn"
+    },
+    "missing_values": 0,
+    "duplicate_rows": 0,
+    "invalid_values": 0,
+    "invalid_data_types": 0,
+    "validation_errors": [
+        "Required columns are missing."
+    ],
+    "validation_warnings": [],
+    "validation_status": "failed"
+}

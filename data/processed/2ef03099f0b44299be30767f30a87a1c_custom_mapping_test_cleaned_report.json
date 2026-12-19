@@ -1,0 +1,13 @@
+{
+    "input_file": "C:\\Users\\Harssh Acharya\\OneDrive\\Attachments\\Desktop\\Customer-Churn\\data\\processed\\2ef03099f0b44299be30767f30a87a1c_custom_mapping_test_mapped.csv",
+    "output_file": "C:\\Users\\Harssh Acharya\\OneDrive\\Attachments\\Desktop\\Customer-Churn\\data\\processed\\2ef03099f0b44299be30767f30a87a1c_custom_mapping_test_cleaned.csv",
+    "report_file": "C:\\Users\\Harssh Acharya\\OneDrive\\Attachments\\Desktop\\Customer-Churn\\data\\processed\\2ef03099f0b44299be30767f30a87a1c_custom_mapping_test_cleaned_report.json",
+    "original_rows": 7043,
+    "final_rows": 7043,
+    "duplicates_removed": 0,
+    "missing_values_before": 11,
+    "missing_values_after": 0,
+    "invalid_numeric_values_fixed": 0,
+    "total_columns": 21,
+    "cleaning_status": "passed"
+}

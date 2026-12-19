@@ -1,13 +1,15 @@
-
-from fastapi import APIRouter, UploadFile, File, HTTPException
+from fastapi import APIRouter, UploadFile, File, HTTPException, Form
+from fastapi.responses import FileResponse
 from pathlib import Path
 from sqlalchemy import text
 import json
 import uuid
+import pandas as pd
 
 from src.database import engine
 from src.preprocessing.validate import validate_csv
 from src.preprocessing.clean import clean_dataset
+
 
 router = APIRouter(prefix="/datasets", tags=["Dataset Upload"])
 
@@ -27,8 +29,13 @@ PRELOADED_DATASETS = {
 }
 
 
+# --------------------------------------------------
+# 1. GET PRELOADED DATASETS
+# --------------------------------------------------
+
 @router.get("/preloaded")
 def get_preloaded_datasets():
+
     return [
         {
             "name": name,
@@ -38,6 +45,10 @@ def get_preloaded_datasets():
         for name, path in PRELOADED_DATASETS.items()
     ]
 
+
+# --------------------------------------------------
+# 2. SELECT PRELOADED DATASET
+# --------------------------------------------------
 
 @router.post("/preloaded/{dataset_name}")
 def select_preloaded_dataset(dataset_name: str):
@@ -50,10 +61,10 @@ def select_preloaded_dataset(dataset_name: str):
     if not path.exists():
         raise HTTPException(404, "Dataset file is not available")
 
-    # Validate dataset
     validation_report, _ = validate_csv(str(path))
 
     if validation_report["validation_status"] != "passed":
+
         raise HTTPException(
             422,
             detail={
@@ -62,7 +73,6 @@ def select_preloaded_dataset(dataset_name: str):
             }
         )
 
-    # Clean dataset
     cleaning_output = REPORT_DIR / f"{dataset_name}_cleaned.csv"
 
     cleaning_report = clean_dataset(
@@ -85,7 +95,6 @@ def select_preloaded_dataset(dataset_name: str):
         else "bank_churn"
     )
 
-    # Register dataset and validation report in PostgreSQL
     with engine.begin() as connection:
 
         dataset_result = connection.execute(
@@ -194,21 +203,95 @@ def select_preloaded_dataset(dataset_name: str):
     }
 
 
+# --------------------------------------------------
+# 3. DOWNLOAD SAMPLE CSV
+# --------------------------------------------------
+
+@router.get("/sample")
+def download_sample_csv():
+
+    sample_path = PRELOADED_DATASETS["telco"]
+
+    if not sample_path.exists():
+        raise HTTPException(
+            404,
+            "Sample CSV file is not available"
+        )
+
+    return FileResponse(
+        path=str(sample_path),
+        filename="sample_customer_churn.csv",
+        media_type="text/csv"
+    )
+
+
+# --------------------------------------------------
+# 4. DOWNLOAD VALIDATION ERROR LOG
+# --------------------------------------------------
+
+@router.get("/validation-log/{filename}")
+def download_validation_log(filename: str):
+
+    safe_filename = Path(filename).name
+
+    if safe_filename != filename:
+        raise HTTPException(400, "Invalid filename")
+
+    if not safe_filename.endswith("_validation.json"):
+        raise HTTPException(400, "Invalid validation log filename")
+
+    log_path = REPORT_DIR / safe_filename
+
+    if not log_path.exists():
+        raise HTTPException(404, "Validation log not found")
+
+    return FileResponse(
+        path=str(log_path),
+        filename=safe_filename,
+        media_type="application/json"
+    )
+
+
+# --------------------------------------------------
+# 5. UPLOAD CSV WITH MAPPING AND AUTO-FIX
+# --------------------------------------------------
+
 @router.post("/upload")
-async def upload_csv(file: UploadFile = File(...)):
+async def upload_csv(
+    file: UploadFile = File(...),
+    custom_mapping: str = Form(default="{}"),
+    auto_fix: bool = Form(default=True)
+):
 
     if not file.filename or Path(file.filename).suffix.lower() != ".csv":
         raise HTTPException(400, "Only CSV files are allowed")
 
+    try:
+        mapping = json.loads(custom_mapping)
+
+        if not isinstance(mapping, dict):
+            raise ValueError("Custom mapping must be a JSON object")
+
+    except (json.JSONDecodeError, ValueError):
+        raise HTTPException(
+            400,
+            "Invalid custom column mapping JSON"
+        )
+
     safe_name = Path(file.filename).name
+
     unique_name = f"{uuid.uuid4().hex}_{safe_name}"
+
     destination = UPLOAD_DIR / unique_name
 
     size = 0
 
     try:
+
         with destination.open("wb") as output:
+
             while True:
+
                 chunk = await file.read(1024 * 1024)
 
                 if not chunk:
@@ -217,29 +300,51 @@ async def upload_csv(file: UploadFile = File(...)):
                 size += len(chunk)
 
                 if size > MAX_FILE_SIZE:
-                    raise HTTPException(413, "File exceeds 50 MB limit")
+                    raise HTTPException(
+                        413,
+                        "File exceeds 50 MB limit"
+                    )
 
                 output.write(chunk)
 
     except Exception:
+
         destination.unlink(missing_ok=True)
         raise
 
     finally:
         await file.close()
 
-    relative_path = destination.relative_to(BASE_DIR).as_posix()
+    relative_path = destination.relative_to(
+        BASE_DIR
+    ).as_posix()
+
+    validation_path = REPORT_DIR / (
+        f"{destination.stem}_validation.json"
+    )
 
     try:
-        # Validate CSV
-        validation_report, _ = validate_csv(str(destination))
 
-        validation_path = REPORT_DIR / f"{destination.stem}_validation.json"
+        # Validate uploaded CSV
+        validation_report, validated_df = validate_csv(
+            str(destination),
+            custom_mapping=mapping
+        )
 
-        with validation_path.open("w", encoding="utf-8") as output:
-            json.dump(validation_report, output, indent=4, default=str)
+        # Save validation report
+        with validation_path.open(
+            "w",
+            encoding="utf-8"
+        ) as output:
 
-        # Register dataset and validation report
+            json.dump(
+                validation_report,
+                output,
+                indent=4,
+                default=str
+            )
+
+        # Register dataset in PostgreSQL
         with engine.begin() as connection:
 
             dataset_result = connection.execute(
@@ -337,23 +442,64 @@ async def upload_csv(file: UploadFile = File(...)):
                 }
             )
 
-        # Stop if validation fails
-        if validation_report["validation_status"] != "passed":
+        # Stop if validation fails and auto-fix is disabled
+        if (
+            validation_report["validation_status"] != "passed"
+            and not auto_fix
+        ):
+
             raise HTTPException(
                 422,
                 detail={
-                    "message": "CSV validation failed. Original file and validation report were saved.",
+                    "message": "CSV validation failed",
                     "dataset_id": str(dataset_id),
+                    "validation": validation_report,
+                    "validation_log": (
+                        f"/datasets/validation-log/{validation_path.name}"
+                    )
+                }
+            )
+
+        if validated_df is None:
+
+            raise HTTPException(
+                422,
+                detail={
+                    "message": "CSV could not be processed",
                     "validation": validation_report
                 }
             )
 
-        # Clean dataset
-        cleaned_path = REPORT_DIR / f"{destination.stem}_cleaned.csv"
+        # Auto-fix: save mapped dataframe to temporary CSV
+        if auto_fix:
+
+            mapped_path = REPORT_DIR / (
+                f"{destination.stem}_mapped.csv"
+            )
+
+            validated_df.to_csv(
+                mapped_path,
+                index=False
+            )
+
+            cleaning_input = mapped_path
+
+        else:
+            cleaning_input = destination
+
+        # Generate cleaned dataset
+        cleaned_path = REPORT_DIR / (
+            f"{destination.stem}_cleaned.csv"
+        )
 
         cleaning_report = clean_dataset(
-            str(destination),
+            str(cleaning_input),
             output_path=cleaned_path
+        )
+
+        # Revalidate cleaned dataset
+        final_validation, _ = validate_csv(
+            str(cleaned_path)
         )
 
         cleaned_relative_path = cleaned_path.relative_to(
@@ -364,12 +510,13 @@ async def upload_csv(file: UploadFile = File(...)):
             cleaning_report["report_file"]
         )
 
-        cleaning_report_relative_path = cleaning_report_path.relative_to(
-            BASE_DIR
-        ).as_posix()
+        cleaning_report_relative_path = (
+            cleaning_report_path.relative_to(BASE_DIR).as_posix()
+        )
 
         # Update dataset status
         with engine.begin() as connection:
+
             connection.execute(
                 text("""
                     UPDATE datasets
@@ -387,21 +534,27 @@ async def upload_csv(file: UploadFile = File(...)):
             )
 
         return {
-            "message": "CSV uploaded, validated, cleaned and registered successfully",
+            "message": "CSV uploaded and processed successfully",
             "dataset_id": str(dataset_id),
             "filename": safe_name,
             "file_size_bytes": size,
             "original_file": relative_path,
             "cleaned_file": cleaned_relative_path,
             "cleaning_report_file": cleaning_report_relative_path,
+            "validation_log": (
+                f"/datasets/validation-log/{validation_path.name}"
+            ),
             "validation": validation_report,
-            "cleaning": cleaning_report
+            "final_validation": final_validation,
+            "cleaning": cleaning_report,
+            "auto_fix_enabled": auto_fix
         }
 
     except HTTPException:
         raise
 
     except Exception as error:
+
         raise HTTPException(
             500,
             detail=f"Dataset processing failed: {str(error)}"
