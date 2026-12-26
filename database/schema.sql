@@ -1,4 +1,3 @@
-
 -- SMARTCHURN DATABASE SCHEMA
 
 -- 1. Users
