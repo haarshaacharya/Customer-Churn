@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api',
+  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8002',
   timeout: 15000,
   headers: {
     'Content-Type': 'application/json',
@@ -27,6 +27,7 @@ apiClient.interceptors.response.use(
       status,
       isUnauthorized: status === 401,
       message:
+        error.response?.data?.detail ||
         error.response?.data?.message ||
         error.message ||
         'An unexpected network error occurred.',

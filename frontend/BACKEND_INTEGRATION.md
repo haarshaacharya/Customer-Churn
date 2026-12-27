@@ -7,7 +7,7 @@
 
 ## Environment Configuration
 Defined in `.env` and `.env.example`:
-- `VITE_API_BASE_URL` — Base URL for the backend API (default: `http://localhost:8000/api`)
+- `VITE_API_BASE_URL` — Base URL for the SmartChurn backend API (default: `http://localhost:8002`)
 - `VITE_USE_MOCK_API` — Set to `false` to switch from mock data to live Axios HTTP calls
 
 ## Axios Client Architecture (`src/services/apiClient.js`)
